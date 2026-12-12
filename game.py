@@ -647,7 +647,7 @@ LEVELS = [
     dict(name="Руины Древних", fn=lambda: gen_level(31, 10, 2), theme=2, stars=2),
     dict(name="Ледяные пики", fn=lambda: gen_level(47, 10, 2), theme=3, stars=3),
     dict(name="Лавовый перевал", fn=lambda: gen_level(59, 12, 3), theme=4, stars=4),
-    dict(name="Яма Рошана", fn=lvl_boss, theme=5, stars=5),
+    dict(name="Яма Обсидиана", fn=lvl_boss, theme=5, stars=5),
 ]
 
 THEMES = [
@@ -980,19 +980,19 @@ class World:
 
 # --------------------------------------------------------------- герои ------
 HEROES = [
-    dict(id="pudge", name="PUDGE", title="Мясник", w=40, h=54, speed=3.0, jump=12.6, hp=6,
+    dict(id="pudge", name="БРАСС", title="Водолаз", w=40, h=54, speed=3.0, jump=12.6, hp=6,
          ab=[("Meat Hook", "J", 70), ("Rot", "K", 330)],
          info=["Здоровье: 6", "Скорость: медленно", "Прыжок: средний"],
          ab_info=["J  Meat Hook: крюк тянет врага", "K  Rot: ядовитое облако"]),
-    dict(id="invoker", name="INVOKER", title="Заклинатель", w=28, h=56, speed=3.8, jump=13.0, hp=4,
+    dict(id="invoker", name="АСТРА", title="Звёздная сова", w=28, h=56, speed=3.8, jump=13.0, hp=4,
          ab=[("Chaos Meteor", "J", 55), ("Ghost Walk", "K", 420)],
          info=["Здоровье: 4", "Скорость: средне", "Прыжок: хороший"],
          ab_info=["J  Chaos Meteor: метеорит", "K  Ghost Walk: неуязвимость"]),
-    dict(id="meepo", name="MEEPO", title="Копатель", w=24, h=34, speed=4.8, jump=13.4, hp=4,
+    dict(id="meepo", name="ШУСТР", title="Разведчик", w=24, h=34, speed=4.8, jump=13.4, hp=4,
          ab=[("Poof", "J", 50), ("Earthbind", "K", 110)],
          info=["Здоровье: 4", "Скорость: быстро", "Двойной прыжок"],
          ab_info=["J  Poof: рывок вперёд", "K  Earthbind: сеть замораживает"]),
-    dict(id="shaker", name="EARTHSHAKER", title="Громила", w=40, h=56, speed=3.3, jump=12.8, hp=5,
+    dict(id="shaker", name="БАЗАЛЬТ", title="Страж глубин", w=40, h=56, speed=3.3, jump=12.8, hp=5,
          ab=[("Echo Slam", "J", 150), ("Enchant Totem", "K", 360)],
          info=["Здоровье: 5", "Скорость: средне", "Прыжок: средний"],
          ab_info=["J  Echo Slam: удар по земле", "K  Totem: супер-прыжок и удар"]),
@@ -1027,220 +1027,139 @@ def limb(s, p0, p1, w, col, rim=0.58):
     D.circle(s, col, p1, w / 2)
 
 
-def draw_pudge(s, ox, oy, a, moving, air, t, pw):
-    sw = math.sin(a) * 5 if moving and not air else (4 if air else 0)
-    bob = abs(math.sin(a)) * 1.5 if moving and not air else 0
-    skin = (136, 162, 104)
-    # цепь с крюком у пояса
-    for k in range(7):
-        D.circle(s, (176, 178, 186), (ox - 19 - k * 0.8, oy - 25 + k * 2.3 + math.sin(t * 0.1 + k) * 0.5), 1.6, 1)
-    D.arc(s, (206, 208, 214), (ox - 27, oy - 10, 12, 12), 3.3, 6.1, 2.4)
-    D.polygon(s, (206, 208, 214), [(ox - 15.5, oy - 5), (ox - 13, oy - 8), (ox - 12.5, oy - 4)])
-    # ноги и сапоги
-    for dx, ph in ((-9, sw), (8, -sw)):
-        D.rect(s, (60, 64, 58), (ox + dx - 6 + ph, oy - 15, 12, 15), border_radius=4)
-        D.rect(s, (34, 30, 32), (ox + dx - 8 + ph, oy - 7, 16, 7), border_radius=3)
-        D.rect(s, (84, 78, 76), (ox + dx - 7 + ph, oy - 7, 14, 1.8), border_radius=1)
-    # задняя рука
-    limb(s, (ox - 15, oy - 36 - bob), (ox - 20, oy - 23 - bob + sw * 0.2), 6.5, shade(skin, 0.88))
-    # туловище
-    blob(s, ox, oy - 28 - bob, 23, 18.5, skin)
-    D.line(s, (98, 62, 60), (ox - 15, oy - 37 - bob), (ox + 12, oy - 25 - bob), 1.8)
-    for k in range(6):
-        px, py = ox - 13 + k * 4.5, oy - 36.5 + k * 2.15 - bob
-        D.line(s, (58, 38, 38), (px - 1.2, py - 2.4), (px + 1.2, py + 2.4), 1.1)
-    # кровавый фартук
-    ap = [(ox - 16, oy - 27 - bob), (ox + 16, oy - 27 - bob), (ox + 18, oy - 12 - bob), (ox + 12, oy - 9 - bob),
-          (ox + 6, oy - 12 - bob), (ox, oy - 8 - bob), (ox - 7, oy - 12 - bob), (ox - 12, oy - 9 - bob), (ox - 18, oy - 12 - bob)]
-    D.polygon(s, (222, 216, 198), ap)
-    D.polygon(s, (186, 180, 162), [(ox - 16, oy - 27 - bob), (ox - 7, oy - 27 - bob), (ox - 11, oy - 12 - bob), (ox - 18, oy - 12 - bob)])
-    for px, py, r in ((-6, -22, 3), (6, -19, 2.4), (-1, -15, 2), (10, -24, 1.8), (-11, -17, 1.6)):
-        D.circle(s, (150, 22, 24), (ox + px, oy + py - bob), r)
-    D.line(s, (150, 22, 24), (ox + 6, oy - 19 - bob), (ox + 6, oy - 13 - bob), 1.2)
-    D.polygon(s, (214, 208, 190), ap, 1)
-    D.rect(s, (70, 52, 40), (ox - 18, oy - 29 - bob, 36, 3.4), border_radius=1)
-    D.rect(s, (200, 170, 70), (ox - 2, oy - 29.6 - bob, 4, 4.4), border_radius=1)
-    D.line(s, (80, 60, 46), (ox - 12, oy - 28 - bob), (ox - 5, oy - 41 - bob), 3)
-    D.line(s, (80, 60, 46), (ox + 12, oy - 28 - bob), (ox + 8, oy - 41 - bob), 3)
-    # голова
-    blob(s, ox + 6, oy - 49 - bob, 10.5, 9.5, (150, 176, 118))
-    D.polygon(s, (36, 32, 34), [(ox - 3, oy - 53 - bob), (ox, oy - 64 - bob), (ox + 3, oy - 56 - bob), (ox + 6, oy - 66 - bob),
-                                (ox + 9, oy - 57 - bob), (ox + 13, oy - 63 - bob), (ox + 14, oy - 53 - bob)])
-    D.line(s, (46, 38, 32), (ox + 5, oy - 52.5 - bob), (ox + 15, oy - 50.5 - bob), 2.2)
-    D.circle(s, (255, 226, 70), (ox + 11, oy - 48.6 - bob), 2.4)
-    D.circle(s, (50, 24, 10), (ox + 11.7, oy - 48.6 - bob), 1.1)
-    D.polygon(s, (44, 30, 30), [(ox + 5, oy - 44 - bob), (ox + 16, oy - 44.5 - bob), (ox + 15, oy - 40.5 - bob), (ox + 6, oy - 40.5 - bob)])
+def jewel(s, x, y, w, h, color):
+    D.polygon(s, shade(color,.52), [(x,y-h),(x+w,y),(x,y+h),(x-w,y)])
+    D.polygon(s, color, [(x,y-h),(x+w,y),(x,y+h*.5),(x-w,y)])
+    D.polygon(s, shade(color,1.55), [(x,y-h),(x,y+h*.4),(x-w,y)])
+
+
+def stride(s,x,y,a,moving,air,color):
+    step = 5 if air else 6*math.sin(a) if moving else 0
+    for side in (-1,1):
+        foot = x+side*(7+step)
+        lift = (5 if side<0 else 2) if air else max(0,side*step*.7)
+        limb(s,(x+side*6,y-15),(foot,y-5-lift),7,shade(color,.62))
+        blob(s,foot+1,y-4-lift,6,4,color)
+    return y-(2*abs(math.sin(a)) if moving else 1.1*math.sin(a))
+
+
+def draw_diver(s,x,y,a,moving,air,t,pw):
+    brass, jade, ink = (226,149,66),(49,144,135),(23,39,58)
+    y=stride(s,x,y,a,moving,air,jade)
+    D.rect(s,ink,(x-24,y-41,14,32),border_radius=6)
     for k in range(3):
-        D.polygon(s, (240, 236, 220), [(ox + 7 + k * 3, oy - 44 - bob), (ox + 9 + k * 3, oy - 44 - bob), (ox + 8 + k * 3, oy - 41 - bob)])
-    # передняя рука и тесак
-    swing = math.sin(t * 0.3) * 4 if pw else 0
-    hand = (ox + 27, oy - 32 - bob + swing)
-    limb(s, (ox + 15, oy - 38 - bob), hand, 7, skin)
-    D.line(s, (110, 70, 36), (hand[0] - 1, hand[1] + 4), (hand[0] + 3, hand[1] - 11), 3.4)
-    D.line(s, (60, 40, 22), (hand[0], hand[1] + 1), (hand[0] + 1.6, hand[1] - 3), 3.6)
-    bx, by = hand[0] + 2, hand[1] - 11
-    blade = [(bx - 1, by), (bx + 13, by - 5), (bx + 14.5, by + 12), (bx + 2, by + 13)]
-    D.polygon(s, (196, 202, 210), blade)
-    D.polygon(s, (240, 244, 248), [(bx - 1, by), (bx + 13, by - 5), (bx + 13.4, by - 1.5), (bx - 0.4, by + 3)])
-    D.polygon(s, (110, 116, 126), blade, 1.2)
-    D.circle(s, (150, 22, 24), (bx + 9, by + 6), 1.8)
-    D.line(s, (150, 22, 24), (bx + 4, by + 8), (bx + 6, by + 12), 1.4)
+        D.rect(s,brass,(x-23,y-36+k*9,8,4),border_radius=2)
+    blob(s,x,y-21,19,17,jade)
+    D.rect(s,ink,(x-17,y-18,34,6),border_radius=2)
+    jewel(s,x+4,y-15,5,5,brass)
+    for side in (-1,1):
+        dx=side*(32 if pw and side>0 else 21)
+        uy=y-(29 if pw and side>0 else 16)-side*math.sin(a)*3
+        limb(s,(x+side*14,y-28),(x+dx,uy),10,jade)
+        blob(s,x+side*16,y-28,8,7,brass)
+        blob(s,x+dx,uy,7,7,(119,72,48))
+        D.line(s,brass,(x+dx-5,uy-3),(x+dx+5,uy-3),2)
+    for j in range(3):
+        D.circle(s,(164,240,233),(x-15+j*3,y-64-j*5+math.sin(a+j)),2-j*.35,1)
+    D.rect(s,brass,(x-9,y-61,16,8),border_radius=3)
+    blob(s,x,y-43,21,19,brass)
+    blob(s,x+4,y-43,17,15,(111,69,44))
+    blob(s,x+5,y-43,14,12,(26,71,86))
+    for j in range(8):
+        D.circle(s,(255,222,132),(x+4+15*math.cos(j*.785),y-43+13*math.sin(j*.785)),1)
+    for dx in (1,10):
+        D.ellipse(s,(129,255,234),(x+dx-2,y-46,4,8))
+    D.arc(s,(196,255,252),(x-7,y-53,22,18),1.6,2.7,1.5)
 
 
-def draw_invoker(s, ox, oy, a, moving, air, t, pw):
-    sw = math.sin(a) * 3 if moving and not air else 0
-    bob = abs(math.sin(a)) * 1.2 if moving and not air else 0
-    gold, white = (226, 180, 62), (244, 240, 228)
-    flut = math.sin(t * 0.12) * 2 + (4 if moving else 0)
-    # плащ
-    D.polygon(s, (176, 52, 66), [(ox - 8, oy - 41 - bob), (ox + 3, oy - 41 - bob), (ox - 15 - flut, oy - 5), (ox - 3, oy - 3)])
-    D.polygon(s, (214, 96, 90), [(ox - 8, oy - 41 - bob), (ox - 3, oy - 41 - bob), (ox - 11 - flut, oy - 6), (ox - 15 - flut, oy - 5)])
-    # сапоги
-    for dx, ph in ((-8, sw), (1, -sw)):
-        D.rect(s, (98, 66, 44), (ox + dx + ph, oy - 7, 8, 7), border_radius=2)
-        D.rect(s, gold, (ox + dx + ph, oy - 7, 8, 1.6))
-    # роба
-    D.polygon(s, shade(white, 0.8), [(ox - 14, oy - 3), (ox + 14, oy - 3), (ox + 9, oy - 40 - bob), (ox - 9, oy - 40 - bob)])
-    D.polygon(s, white, [(ox - 12, oy - 3), (ox + 11, oy - 3), (ox + 8, oy - 40 - bob), (ox - 8, oy - 40 - bob)])
-    D.polygon(s, gold, [(ox - 14, oy - 3), (ox + 14, oy - 3), (ox + 13.2, oy - 8.5), (ox - 13.2, oy - 8.5)])
-    for k in range(5):
-        D.polygon(s, (170, 40, 56), [(ox - 10 + k * 5, oy - 5.8), (ox - 8 + k * 5, oy - 4.4), (ox - 10 + k * 5, oy - 3.2), (ox - 12 + k * 5, oy - 4.4)])
-    D.polygon(s, (126, 52, 150), [(ox - 3.5, oy - 40 - bob), (ox + 3.5, oy - 40 - bob), (ox + 5.5, oy - 9), (ox - 5.5, oy - 9)])
-    D.line(s, gold, (ox, oy - 38 - bob), (ox, oy - 10), 1.2)
-    D.line(s, gold, (ox - 3.5, oy - 40 - bob), (ox - 5.5, oy - 9), 1)
-    D.line(s, gold, (ox + 3.5, oy - 40 - bob), (ox + 5.5, oy - 9), 1)
-    # высокий воротник сзади
-    D.polygon(s, shade(white, 0.86), [(ox - 12, oy - 38 - bob), (ox + 9, oy - 38 - bob), (ox + 13, oy - 60 - bob), (ox - 13, oy - 60 - bob)])
-    D.polygon(s, gold, [(ox - 13, oy - 60 - bob), (ox + 13, oy - 60 - bob), (ox + 13, oy - 57.4 - bob), (ox - 13, oy - 57.4 - bob)])
-    # плечи
-    D.polygon(s, white, [(ox - 14, oy - 35 - bob), (ox + 14, oy - 35 - bob), (ox + 10, oy - 42 - bob), (ox - 10, oy - 42 - bob)])
-    D.polygon(s, gold, [(ox - 14, oy - 35 - bob), (ox + 14, oy - 35 - bob), (ox + 13, oy - 37 - bob), (ox - 13, oy - 37 - bob)])
-    # длинные белые волосы
-    D.polygon(s, (240, 240, 250), [(ox - 11, oy - 58 - bob), (ox + 10, oy - 58 - bob), (ox + 12, oy - 36 - bob), (ox - 12, oy - 36 - bob)])
-    D.polygon(s, (214, 216, 232), [(ox - 11, oy - 58 - bob), (ox - 6, oy - 58 - bob), (ox - 8, oy - 36 - bob), (ox - 12, oy - 36 - bob)])
-    # лицо
-    blob(s, ox + 1.5, oy - 49 - bob, 8, 8.8, (234, 194, 160), rim=0.7)
-    D.polygon(s, (246, 246, 252), [(ox - 8, oy - 52 - bob), (ox + 11, oy - 52 - bob), (ox + 9, oy - 60 - bob), (ox - 6, oy - 60 - bob)])
-    D.line(s, gold, (ox - 6.5, oy - 53 - bob), (ox + 10, oy - 53 - bob), 1.8)
-    D.circle(s, (255, 140, 40), (ox + 6, oy - 49.5 - bob), 1.8)
-    D.circle(s, (255, 230, 150), (ox + 6.4, oy - 49.8 - bob), 0.8)
-    D.line(s, (150, 96, 70), (ox + 3, oy - 44 - bob), (ox + 7, oy - 44.2 - bob), 1)
-    # рука с сферой
-    lift = math.sin(t * 0.3) * 3 if pw else 0
-    hand = (ox + 14, oy - 30 - bob + lift)
-    limb(s, (ox + 8, oy - 36 - bob), hand, 4.6, (234, 194, 160), rim=0.7)
-    D.polygon(s, white, [(ox + 5, oy - 38 - bob), (ox + 12, oy - 36 - bob), (ox + 16, oy - 30 - bob + lift), (ox + 9, oy - 32 - bob + lift)])
-    D.circle(s, (255, 190, 70, 120), (hand[0] + 4, hand[1] - 3), 6)
-    D.circle(s, (255, 210, 120), (hand[0] + 4, hand[1] - 3), 3.2)
-    # три сферы вокруг головы (Quas / Wex / Exort)
-    cols = ((90, 180, 255), (206, 100, 255), (255, 150, 46))
-    for k, c in enumerate(cols):
-        ang = t * 0.07 + k * 2.094
-        cx, cy = ox + math.cos(ang) * 19, oy - 64 - bob + math.sin(ang) * 5
-        D.circle(s, (*c, 90), (cx, cy), 7.2)
-        D.circle(s, c, (cx, cy), 4.6)
-        D.circle(s, (255, 255, 255), (cx - 1.4, cy - 1.4), 1.8)
+def draw_owl(s,x,y,a,moving,air,t,pw):
+    gold=(255,200,101)
+    violet=(128,87,188)
+    y-=3+math.sin(t*.06545)*2
+    D.circle(s,gold,(x,y-41),26,1)
+    for side in (-1,1):
+        tip=y-(47 if pw or air else 25+math.sin(t*.06545)*4)
+        for k in range(3):
+            u=x+side*(33-k*5)
+            D.polygon(s,shade(violet,.72+.24*k),[(x+side*8,y-32),(u,tip-k*2),
+                      (u-side*4,y-10+k*3),(x+side*6,y-17)])
+        jewel(s,x+side*29,tip-6,3,5,gold)
+    for k in (-1,1,0):
+        jewel(s,x+9*k,y-16,9,16-abs(k)*3,shade(violet,1-.28*abs(k)))
+    blob(s,x,y-26,15,12,(75,55,126))
+    D.polygon(s,gold,[(x-14,y-31),(x,y-17),(x+14,y-31)])
+    jewel(s,x,y-22,5,7,(98,225,249))
+    for side in (-1,1):
+        D.polygon(s,violet,[(x+side*19,y-43),(x+side*21,y-65),(x+side*4,y-53)])
+        D.line(s,gold,(x+side*19,y-62),(x+side*12,y-49),2)
+    blob(s,x,y-43,21,16,(99,70,153))
+    for side in (-1,1):
+        cx=x+side*9
+        blob(s,cx,y-43,10,10,(238,218,249))
+        blob(s,cx+1,y-43,7,8,(43,28,77))
+        D.ellipse(s,(255,212,117),(cx,y-47,4,8))
+        D.circle(s,(255,255,255),(cx+2,y-46),1.4)
+    jewel(s,x,y-37,3,5,gold)
+    jewel(s,x,y-55,4,6,(109,231,255))
+    for i in range(3):
+        angle=i*2.094+t*.06545
+        jewel(s,x+math.cos(angle)*25,y-65+math.sin(angle)*6,2.5,4,(245,177,255))
 
 
-def draw_meepo(s, ox, oy, a, moving, air, t, pw):
-    sw = math.sin(a * 1.4) * 4 if moving and not air else (3 if air else 0)
-    bob = abs(math.sin(a * 1.4)) * 1.2 if moving and not air else 0
-    fur, belly = (206, 160, 104), (240, 214, 170)
-    # хвост
-    blob(s, ox - 12, oy - 13 - bob, 5.5, 8, shade(fur, 0.92))
-    # ноги
-    for dx, ph in ((-7, sw), (3, -sw)):
-        D.rect(s, (112, 76, 48), (ox + dx + ph, oy - 8, 7, 8), border_radius=3)
-        D.rect(s, (78, 52, 34), (ox + dx - 1 + ph, oy - 3, 9, 3), border_radius=2)
-    # тело
-    blob(s, ox, oy - 14 - bob, 11.5, 10, fur)
-    D.ellipse(s, belly, (ox - 5, oy - 17 - bob, 11, 9))
-    # голубой шарф
-    flut = math.sin(t * 0.15) * 1.5 + (3 if moving else 0)
-    D.polygon(s, (40, 82, 160), [(ox - 11, oy - 21 - bob), (ox + 11, oy - 21 - bob), (ox + 9, oy - 16.5 - bob), (ox - 9, oy - 16.5 - bob)])
-    D.polygon(s, (66, 120, 214), [(ox - 11, oy - 21 - bob), (ox + 11, oy - 21 - bob), (ox + 10.5, oy - 19 - bob), (ox - 10.5, oy - 19 - bob)])
-    D.polygon(s, (50, 98, 188), [(ox - 8, oy - 18 - bob), (ox - 3, oy - 17 - bob), (ox - 12 - flut, oy - 8), (ox - 16 - flut, oy - 11)])
-    # большие уши
-    D.polygon(s, fur, [(ox - 7, oy - 33 - bob), (ox - 14, oy - 48 - bob), (ox - 1, oy - 37 - bob)])
-    D.polygon(s, (246, 176, 170), [(ox - 7.6, oy - 35 - bob), (ox - 12, oy - 45 - bob), (ox - 3, oy - 37.4 - bob)])
-    D.polygon(s, fur, [(ox + 4, oy - 38 - bob), (ox + 13, oy - 49 - bob), (ox + 12, oy - 31 - bob)])
-    D.polygon(s, (246, 176, 170), [(ox + 6, oy - 37 - bob), (ox + 11, oy - 45 - bob), (ox + 10.4, oy - 33 - bob)])
-    # голова
-    blob(s, ox + 2, oy - 30 - bob, 10.5, 9.8, fur)
-    D.ellipse(s, belly, (ox + 3, oy - 27 - bob, 9, 6.5))
-    D.circle(s, (255, 255, 255), (ox + 6, oy - 31 - bob), 3.6)
-    D.circle(s, (24, 20, 34), (ox + 6.9, oy - 31 - bob), 2.3)
-    D.circle(s, (255, 255, 255), (ox + 7.6, oy - 32 - bob), 0.9)
-    D.circle(s, (70, 44, 40), (ox + 12.4, oy - 27 - bob), 2.3)
-    D.line(s, (110, 70, 54), (ox + 8, oy - 24.4 - bob), (ox + 11.5, oy - 24.6 - bob), 1)
-    # налобный фонарь
-    D.rect(s, (80, 60, 44), (ox - 3, oy - 38.4 - bob, 11, 2.2), border_radius=1)
-    D.circle(s, (255, 235, 120, 130), (ox + 5, oy - 38.4 - bob), 4.2)
-    D.circle(s, (255, 240, 160), (ox + 5, oy - 38.4 - bob), 2.4)
-    # кирка
-    sw2 = math.sin(t * 0.3) * 5 if pw else 0
-    hand = (ox + 14, oy - 22 - bob + sw2)
-    limb(s, (ox + 7, oy - 15 - bob), hand, 4, shade(fur, 0.95))
-    D.line(s, (110, 72, 40), (hand[0] - 2, hand[1] + 6), (hand[0] + 4, hand[1] - 12), 2.8)
-    D.polygon(s, (186, 192, 204), [(hand[0] - 1, hand[1] - 15), (hand[0] + 12, hand[1] - 12), (hand[0] + 4, hand[1] - 9), (hand[0] - 5, hand[1] - 11)])
-    D.polygon(s, (240, 244, 250), [(hand[0] - 1, hand[1] - 15), (hand[0] + 12, hand[1] - 12), (hand[0] + 9, hand[1] - 12.4), (hand[0] - 2, hand[1] - 13.6)])
+def draw_hare(s,x,y,a,moving,air,t,pw):
+    fur, lining, ink=(210,235,243),(244,147,138),(38,54,78)
+    y=stride(s,x,y,a,moving,air,ink)
+    blob(s,x-12,y-13,6,6,fur)
+    blob(s,x,y-16,11,12,(48,133,170))
+    for k in range(2):
+        D.polygon(s,(242,101+41*k,55),[(x-6,y-25),(x-29,y-24+k*7+math.sin(a)*2),
+                  (x-21,y-28+k*6),(x-9,y-21)])
+    for side in (-1,1):
+        u=x+side*7
+        end=(u+side*5-(8 if moving else 1),y-54+3*side+math.sin(a)*2)
+        limb(s,(u,y-34),end,7,fur)
+        limb(s,(u,y-36),end,3,lining)
+        limb(s,(x+side*8,y-18),(x+side*14,y-(23 if pw else 12)),6,ink)
+    D.rect(s,(255,159,61),(x-12,y-25,24,6),border_radius=3)
+    blob(s,x,y-32,15,13,fur)
+    for side in (-1,1):
+        u=x+side*7
+        blob(s,u,y-34,8,7,(174,101,46))
+        blob(s,u,y-34,6,5,(39,108,136))
+        D.line(s,(177,255,255),(u-3,y-35),(u,y-37),1.5)
+        D.ellipse(s,ink,(u+1,y-36,2.7,5))
+    D.polygon(s,ink,[(x-1,y-27),(x+5,y-27),(x+2,y-24)])
+    jewel(s,x+2,y-17,3,4,(143,239,255))
 
 
-def draw_shaker(s, ox, oy, a, moving, air, t, pw, totem=False):
-    sw = math.sin(a) * 4 if moving and not air else (3 if air else 0)
-    bob = abs(math.sin(a)) * 1.3 if moving and not air else 0
-    brown, stone = (122, 82, 54), (152, 154, 168)
-    glow = (255, 160, 50) if totem else (84, 206, 255)
-    # ноги и копыта
-    for dx, ph in ((-10, sw), (3, -sw)):
-        D.rect(s, (84, 56, 38), (ox + dx + ph, oy - 15, 12, 15), border_radius=3)
-        D.rect(s, (40, 32, 32), (ox + dx - 1 + ph, oy - 6, 14, 6), border_radius=2)
-    # задняя рука
-    limb(s, (ox - 17, oy - 38 - bob), (ox - 20, oy - 24 - bob), 8, shade(brown, 0.9))
-    # торс
-    blob(s, ox, oy - 29 - bob, 19, 16, brown)
-    D.ellipse(s, shade(brown, 1.2), (ox - 9, oy - 34 - bob, 18, 14))
-    D.line(s, glow, (ox - 6, oy - 36 - bob), (ox + 6, oy - 36 - bob), 1.6)
-    D.line(s, glow, (ox - 8, oy - 30 - bob), (ox + 8, oy - 30 - bob), 1.6)
-    D.line(s, glow, (ox, oy - 38 - bob), (ox, oy - 24 - bob), 1.6)
-    D.rect(s, (66, 46, 34), (ox - 19, oy - 17 - bob, 38, 4), border_radius=1)
-    # каменные наплечники
-    for sx in (-1, 1):
-        px, py = ox + sx * 19, oy - 39 - bob
-        blob(s, px, py, 9.5, 8.5, stone, rim=0.55, hi=1.2)
-        D.line(s, (80, 82, 96), (px - 3, py - 6), (px + 1, py + 2), 1.1)
-        D.line(s, glow, (px + 2, py - 3), (px + 4, py + 3), 1.4)
-    # голова быка
-    blob(s, ox + 2, oy - 50 - bob, 10, 9.6, (160, 116, 84))
-    D.ellipse(s, (194, 152, 118), (ox + 4, oy - 49 - bob, 12, 8.4))
-    D.circle(s, (70, 44, 36), (ox + 12.6, oy - 46 - bob), 1.1)
-    D.circle(s, (226, 188, 70), (ox + 15, oy - 44.4 - bob), 2.2, 1)
-    D.circle(s, glow, (ox + 7, oy - 52 - bob), 2.4)
-    D.circle(s, (255, 255, 255), (ox + 7.4, oy - 52.4 - bob), 0.9)
-    D.line(s, (60, 40, 30), (ox + 3, oy - 55.4 - bob), (ox + 11, oy - 53.6 - bob), 1.8)
-    D.polygon(s, (60, 44, 34), [(ox - 8, oy - 43 - bob), (ox + 6, oy - 43 - bob), (ox + 2, oy - 36 - bob), (ox - 4, oy - 36 - bob)])
-    # рога
-    for hx, sg in ((ox - 7, -1), (ox + 11, 1)):
-        hy = oy - 54 - bob
-        horn = [(hx, hy + 2), (hx + sg * 9, hy + 1), (hx + sg * 14, hy - 6), (hx + sg * 13, hy - 15), (hx + sg * 9, hy - 8),
-                (hx + sg * 4, hy - 4), (hx - sg * 1, hy - 4)]
-        D.polygon(s, (242, 236, 212), horn)
-        D.polygon(s, (186, 176, 150), [(hx, hy + 2), (hx + sg * 9, hy + 1), (hx + sg * 14, hy - 6), (hx + sg * 11, hy - 5), (hx + sg * 7, hy - 1), (hx, hy - 1)])
-        D.polygon(s, (110, 100, 84), horn, 1)
-    # передняя рука и тотем
-    lift = math.sin(t * 0.3) * 4 if pw else 0
-    hand = (ox + 25, oy - 30 - bob + lift)
-    limb(s, (ox + 18, oy - 37 - bob), hand, 8, brown)
-    D.line(s, (96, 62, 36), (hand[0], oy - 4 + lift), (hand[0], oy - 66 - bob + lift), 6.5)
-    D.line(s, (140, 96, 58), (hand[0] - 1.4, oy - 6 + lift), (hand[0] - 1.4, oy - 64 - bob + lift), 1.6)
+def draw_basalt(s,x,y,a,moving,air,t,pw,totem=False):
+    rock=(70,78,100)
+    lava=(114,250,255) if totem else (255,141,52)
+    y=stride(s,x,y,a,moving,air,rock)
+    for i in range(-2,3):
+        jewel(s,x+10*i,y-42+abs(i)*4,8,26-3*abs(i),shade(lava,1-.12*abs(i)))
+    blob(s,x,y-24,20,19,rock)
     for k in range(3):
-        D.rect(s, (66, 44, 28), (hand[0] - 5, oy - 30 - k * 12 - bob + lift, 10, 2.2), border_radius=1)
-        D.circle(s, glow, (hand[0], oy - 25 - k * 12 - bob + lift), 2.4)
-    D.circle(s, (255, 190, 80) if totem else (140, 226, 255), (hand[0], oy - 69 - bob + lift), 4.6)
-    D.circle(s, (255, 255, 255), (hand[0] - 1, oy - 70 - bob + lift), 1.4)
+        D.lines(s,shade(lava,1-.16*k),False,[(x-12,y-28+k*6),(x,y-22+k*6),(x+12,y-28+k*6)],2)
+    for side in (-1,1):
+        u=x+side*21
+        v=y-15+math.sin(a)*side*3-(17 if pw else 0)
+        limb(s,(u,y-29),(u+side*4,v),12,rock)
+        jewel(s,u,y-31,13,14,rock)
+        jewel(s,u,y-33,6,7,lava)
+        D.rect(s,shade(rock,.55),(u+side*4-9,v-6,18,16),border_radius=5)
+        for j in range(3):
+            D.rect(s,rock,(u+side*4-8+j*5.5,v-4,5,10),border_radius=2)
+        D.line(s,lava,(u+side*4-7,v-5),(u+side*4+7,v-5),2)
+    jewel(s,x,y-43,21,18,rock)
+    D.rect(s,(29,30,51),(x-14,y-49,30,14),border_radius=5)
+    for side in (-1,1):
+        D.line(s,lava,(x+side*11,y-45),(x+side*4,y-42),3)
+        D.line(s,(154,163,187),(x+side*16,y-50),(x,y-46),2)
+    jewel(s,x,y-33,5,6,lava)
 
 
-DRAWERS = {"pudge": draw_pudge, "invoker": draw_invoker, "meepo": draw_meepo}
+DRAWERS = {"pudge": draw_diver, "invoker": draw_owl, "meepo": draw_hare}
 
 
 _hero_cache = {}
@@ -1249,14 +1168,15 @@ _cache_clearers.append(_hero_cache.clear)
 
 def hero_surface(hid, a, moving, air, t, pw, totem=False, outline=True, zoom=1.0):
     """Спрайт героя. zoom рисует его крупнее сразу в высоком разрешении (без размытия).
-    Неподвижные герои (меню, карта) кэшируются: анимируются только шары Invoker."""
+    Неподвижные герои (меню, карта) кэшируются: 16 фаз спокойной анимации."""
     idle = not moving and not air and not pw and not totem and outline
     if idle:
-        key = (hid, round(zoom, 2), K, int(t // 3) % 32 if hid == "invoker" else 0)
+        key = (hid, round(zoom, 2), K, int(t // 6) % 16)
         hit = _hero_cache.get(key)
         if hit is not None:
             return hit
-        spr = _hero_surface(hid, a, moving, air, t, pw, totem, outline, zoom)
+        phase = key[-1] * math.tau / 16
+        spr = _hero_surface(hid, phase, moving, air, key[-1]*6, pw, totem, outline, zoom)
         if len(_hero_cache) > 120:
             _hero_cache.clear()
         _hero_cache[key] = spr
@@ -1271,7 +1191,7 @@ def _hero_surface(hid, a, moving, air, t, pw, totem=False, outline=True, zoom=1.
     try:
         s = HS(110, 120, alpha=True)
         if hid == "shaker":
-            draw_shaker(s, 50, 112, a, moving, air, t, pw, totem)
+            draw_basalt(s, 50, 112, a, moving, air, t, pw, totem)
         else:
             DRAWERS[hid](s, 50, 112, a, moving, air, t, pw)
         if outline:
@@ -1354,71 +1274,82 @@ class Enemy(Body):
 
 
 # ----------------------------------------------------------------- враги ----
-def draw_creep(s, r, e, t):
-    col = (176, 62, 52)
-    d = e.dir
-    ph = math.sin(e.t * 0.2) * 3 if e.frozen == 0 and e.stun == 0 else 0
-    x, y = r.x, r.y
-    D.rect(s, (70, 40, 40), (x + 5 + ph, y + 24, 8, 8), border_radius=2)
-    D.rect(s, (70, 40, 40), (x + 17 - ph, y + 24, 8, 8), border_radius=2)
-    D.rect(s, col, (x + 3, y + 10, 24, 18), border_radius=5)
-    D.rect(s, (214, 96, 84), (x + 5, y + 12, 20, 4), border_radius=2)
-    D.circle(s, (200, 150, 120), (x + 15, y + 9), 8)
-    D.polygon(s, (110, 110, 120), [(x + 6, y + 8), (x + 15, y - 2), (x + 24, y + 8)])
-    D.circle(s, (255, 240, 120), (x + 15 + d * 3, y + 9), 2)
-    cx = x + 15 + d * 15
-    D.line(s, (100, 65, 35), (cx, y + 28), (cx + d * 2, y + 8), 4)
-    D.circle(s, (120, 80, 45), (cx + d * 2, y + 7), 5)
+def enemy_fx(s,r,e):
     if e.flash:
-        D.rect(s, (255, 255, 255), r, 2, border_radius=4)
+        D.rect(s,(255,255,255),r,2,border_radius=5)
     if e.frozen:
-        D.rect(s, (150, 220, 255), r.inflate(6, 6), 3, border_radius=6)
+        D.rect(s,(150,220,255),r.inflate(6,6),3,border_radius=6)
 
 
-def draw_ranged(s, r, e, t, px):
-    d = 1 if px > e.cx else -1
-    x, y = r.x, r.y
-    D.rect(s, (60, 40, 70), (x + 6, y + 30, 8, 8), border_radius=2)
-    D.rect(s, (60, 40, 70), (x + 16, y + 30, 8, 8), border_radius=2)
-    D.polygon(s, (120, 70, 150), [(x + 3, y + 32), (x + 27, y + 32), (x + 22, y + 12), (x + 8, y + 12)])
-    D.circle(s, (200, 150, 120), (x + 15, y + 10), 8)
-    D.polygon(s, (90, 50, 120), [(x + 5, y + 8), (x + 15, y - 6), (x + 25, y + 8)])
-    D.circle(s, (255, 240, 120), (x + 15 + d * 3, y + 10), 2)
-    D.line(s, (100, 65, 35), (x + 15 + d * 14, y + 36), (x + 15 + d * 14, y + 4), 3)
-    D.circle(s, (180, 90, 255), (x + 15 + d * 14, y + 3), 5)
-    add_glow(s, x + 15 + d * 14, y + 3, 16, (90, 40, 130))
-    if e.flash:
-        D.rect(s, (255, 255, 255), r, 2, border_radius=4)
-    if e.frozen:
-        D.rect(s, (150, 220, 255), r.inflate(6, 6), 3, border_radius=6)
+def draw_creep(s,r,e,t):
+    x,y=r.centerx,r.bottom
+    phase=0 if e.stun or e.frozen else 3*math.sin(e.t*.2)
+    for i in (-1,1):
+        limb(s,(x+i*6,y-12),(x+i*(8+phase),y-3),4,(87,55,67))
+    blob(s,x,y-14,13,10,(173,49,56))
+    blob(s,x,y-21,15,11,(216,74,68))
+    cx=x+2*e.dir
+    D.rect(s,(47,32,55),(cx-11,y-23,22,9),border_radius=4)
+    for i in (-1,1):
+        D.polygon(s,(247,180,98),[(x+i*8,y-28),(x+i*15,y-35),(x+i*13,y-23)])
+        D.line(s,(255,226,126),(cx+i*7,y-20),(cx+i*3,y-18),2)
+        blob(s,x+i*11,y-11,4,5,(229,91,62))
+    jewel(s,x,y-27,3,4,(255,191,85))
+    enemy_fx(s,r,e)
 
 
-def draw_boss(s, r, e, t, enraged):
-    x, y, w, h = r.x, r.y, r.w, r.h
-    d = e.dir
-    body = (112, 92, 80) if not enraged else (140, 80, 70)
-    ph = math.sin(e.t * 0.12) * 4 if e.on_ground else 0
-    D.rect(s, (70, 56, 50), (x + 12 + ph, y + h - 22, 24, 22), border_radius=4)
-    D.rect(s, (70, 56, 50), (x + w - 36 - ph, y + h - 22, 24, 22), border_radius=4)
-    D.ellipse(s, body, (x, y + 18, w, h - 28))
-    D.ellipse(s, (80, 64, 56), (x, y + 18, w, h - 28), 3)
-    D.ellipse(s, (200, 180, 150), (x + 20, y + 40, w - 40, 30))
-    hx = x + w // 2 + d * 18
-    D.circle(s, body, (hx, y + 22), 22)
-    D.circle(s, (80, 64, 56), (hx, y + 22), 22, 3)
-    for sgn in (-1, 1):
-        D.polygon(s, (230, 220, 190), [(hx + sgn * 14, y + 8), (hx + sgn * 28, y - 12), (hx + sgn * 20, y + 14)])
-    eye = (255, 70, 30) if enraged else (255, 190, 40)
-    D.circle(s, eye, (hx + d * 8, y + 18), 4)
-    D.circle(s, eye, (hx - d * 4, y + 18), 4)
-    add_glow(s, hx + d * 2, y + 18, 26, (110, 40, 10) if enraged else (90, 70, 10))
-    D.rect(s, (40, 25, 25), (hx - 10 + d * 6, y + 30, 20, 7))
-    for k in range(4):
-        D.polygon(s, (240, 235, 215), [(hx - 9 + d * 6 + k * 5, y + 30), (hx - 6 + d * 6 + k * 5, y + 30), (hx - 8 + d * 6 + k * 5, y + 36)])
-    if e.flash and (e.flash // 3) % 2 == 0:
-        D.ellipse(s, (255, 255, 255), (x, y + 18, w, h - 28), 3)
-    if e.frozen:
-        D.rect(s, (150, 220, 255), r.inflate(8, 8), 4, border_radius=10)
+def draw_ranged(s,r,e,t,px):
+    d=1 if px>e.cx else -1
+    wave=0 if e.frozen or e.stun else math.sin(e.t*.14)
+    x,y=r.centerx,r.bottom-2+2*wave
+    for side in (-1,1):
+        jewel(s,x+side*10,y-17,6+wave*2,14,(128,80,194))
+        jewel(s,x+side*10,y-17,3,7,(236,138,246))
+        D.line(s,(218,176,248),(x,y-27),(x+side*9,y-38),1.5)
+    jewel(s,x,y-14,9,15,(83,48,131))
+    blob(s,x,y-24,11,10,(85,58,139))
+    blob(s,x+d*2,y-24,8,7,(36,27,69))
+    jewel(s,x+d*3,y-24,4,5,(255,178,246))
+    jewel(s,x,y-10,3,4,(163,230,255))
+    add_glow(s,x,y-22,15,(72,28,95))
+    enemy_fx(s,r,e)
+
+
+def draw_boss(s,r,e,t,enraged):
+    x,y=r.centerx,r.bottom
+    stone=(73,63,105) if not enraged else (106,54,67)
+    fire=(191,122,255) if not enraged else (255,100,40)
+    pulse=math.sin(e.t*.12) if e.on_ground and not e.frozen else 0
+    for side in (-1,1):
+        blob(s,x+side*(24+3*pulse),y-10,15,10,shade(stone,.7))
+        for k in range(3):
+            jewel(s,x+side*(16+k*7),y-6,3,5,(204,181,157))
+    y-=pulse*2
+    blob(s,x,y-39,45,33,stone)
+    for side in (-1,1):
+        for k in range(3):
+            u=x+side*(16+11*k)
+            jewel(s,u,y-60+6*k,12,30,shade(stone,1.3-.14*k))
+            jewel(s,u,y-67+6*k,5,14,fire)
+        blob(s,x+side*35,y-33,13,18,shade(stone,.82))
+        for k in range(2):
+            D.line(s,fire,(x+side*27,y-38+7*k),(x+side*42,y-34+7*k),2)
+    for k in range(3):
+        D.lines(s,shade(stone,1.6),False,[(x-24,y-36+7*k),(x,y-25+7*k),(x+24,y-36+7*k)],3)
+    jewel(s,x,y-26,9,12,fire)
+    cx=x+7*e.dir
+    blob(s,cx,y-58,28,24,shade(stone,1.16))
+    D.rect(s,(29,19,44),(cx-23,y-67,46,26),border_radius=10)
+    for side in (-1,1):
+        D.polygon(s,(234,207,168),[(cx+side*18,y-72),(cx+side*27,y-87),(cx+side*25,y-65)])
+        D.line(s,fire,(cx+side*17,y-62),(cx+side*5,y-57),5)
+        D.line(s,(255,237,182),(cx+side*14,y-62),(cx+side*7,y-59),1.5)
+        for k in range(3):
+            u=cx+side*(3+6*k)
+            D.polygon(s,(231,208,184),[(u-2,y-43),(u+2,y-43),(u,y-48-k*2)])
+    jewel(s,cx,y-72,6,9,fire)
+    add_glow(s,cx,y-59,25,(97,32,10) if enraged else (53,26,84))
+    enemy_fx(s,r,e)
 
 
 def draw_star(s, x, y, r, filled=True):
@@ -1742,7 +1673,7 @@ class Game:
         self.pop(e.cx, e.y - 6, "+25" if e.kind != "B" else "+500")
         if e.kind == "B":
             self.boss_dead = True
-            self.announce("Рошан повержен!", (255, 200, 60))
+            self.announce("Обсидиан повержен!", (255, 200, 60))
             self.shake = 20
             return
         if self.tick - self.last_kill < 200:
@@ -2120,7 +2051,7 @@ class Game:
         if not e.awake:
             if abs(p.cx - e.cx) < 650:
                 e.awake = True
-                self.announce("Рошан проснулся!", (255, 120, 60))
+                self.announce("Обсидиан проснулся!", (255, 120, 60))
             e.vy = min(e.vy + GRAV, MAXFALL)
             w.move(e, 0, e.vy)
             return
@@ -2564,7 +2495,7 @@ class Game:
                 panel(s, (SW // 2 - bw // 2 - 8, 74, bw + 16, 28), 170, 8)
                 D.rect(s, (30, 20, 20), (SW // 2 - bw // 2, 82, bw, 12), border_radius=5)
                 D.rect(s, (226, 62, 50), (SW // 2 - bw // 2, 82, bw * max(0, e.hp) // e.maxhp, 12), border_radius=5)
-                text(s, "РОШАН", F_XS, (255, 230, 200), (SW // 2, 67), True)
+                text(s, "ОБСИДИАН", F_XS, (255, 230, 200), (SW // 2, 67), True)
         for q in self.projs:
             x, y = int(q["x"] - cam), int(q["y"] + oy)
             if q["k"] == "hook":
@@ -2623,8 +2554,9 @@ class Game:
             text(s, "Жизни закончились. Прогресс по карте сохранён.", F_M, (255, 210, 210), (SW // 2, 265), True)
             text(s, "Enter — на карту (жизни вернутся до 3)", F_M, (255, 255, 255), (SW // 2, 330), True)
         elif self.state == "pause":
-            self.overlay(s, (0, 0, 0, 130))
-            text(s, "ПАУЗА", F_XL, (255, 255, 255), (SW // 2, 210), True)
+            self.overlay(s, (4, 9, 25, 165))
+            panel(s, (178,178,604,184), 240, 22, (17,26,47), (60,78,107))
+            text(s, "Пауза", F_L, (255,215,119), (480,230), True)
             text(s, "P — продолжить     Esc (нажать) — выйти на карту", F_M, (230, 230, 230), (SW // 2, 290), True)
         elif self.state == "levelwin":
             self.overlay(s, (0, 0, 40, 130))
@@ -2705,7 +2637,7 @@ class Game:
 
     def draw_hud(self, s):
         p = self.p
-        panel(s, (8, 8, 36 + p.maxhp * 27, 74), 130, 12)
+        panel(s, (8, 8, max(220, 22 + p.maxhp * 27), 74), 216, 14)
         for i in range(p.maxhp):
             draw_heart(s, 18 + i * 27, 14, i < p.hp)
         D.circle(s, (255, 205, 50), (28, 56), 8)
@@ -2714,13 +2646,13 @@ class Game:
         text(s, f"x{self.coins}", F_S, (255, 255, 255), (120, 47))
         D.rect(s, (255, 205, 50), (108, 54, 8, 8), border_radius=4)
         text(s, f"♥×{self.lives}", F_S, (255, 120, 140), (170, 47))
-        panel(s, (8, 86, 330, 24), 110, 8)
+        panel(s, (8, 86, 330, 24), 202, 8)
         text(s, f"{p.hero['name']}  ·  {self.world.name}", F_XS, (255, 255, 255), (16, 91), shadow=False)
         for i in range(2):
             x = SW - 192 + i * 94
             name, key, cd = p.hero["ab"][i]
             ready = p.cd[i] <= 0
-            panel(s, (x, 8, 86, 56), 150, 10, border=(110, 200, 255, 255) if ready else (90, 90, 110, 255))
+            panel(s, (x, 8, 86, 56), 217, 10, border=(110, 200, 255, 255) if ready else (90, 90, 110, 255))
             text(s, key, F_L, (255, 255, 255) if ready else (150, 150, 170), (x + 43, 28), True)
             text(s, name, F_XS, (220, 220, 235), (x + 43, 54), True, shadow=False)
             if not ready:
@@ -2739,39 +2671,52 @@ class Game:
 
     # -- меню и карта
     def draw_title(self, s):
-        sky = THEMES[0]["sky"]
-        s.blit(gradient(sky[0], sky[1]), (0, 0))
-        for k in range(7):
-            x = (k * 200 - self.t * 0.2) % (SW + 200) - 100
-            D.ellipse(s, (255, 255, 255), (x, 120 + (k * 53) % 120, 120, 36))
-            D.ellipse(s, (255, 255, 255), (x + 30, 108 + (k * 53) % 120, 80, 36))
-        D.polygon(s, (120, 160, 200), [(0, 500), (150, 330), (300, 500)])
-        D.polygon(s, (100, 145, 190), [(500, 500), (700, 300), (900, 500)])
-        D.rect(s, THEMES[0]["grass"], (0, 500, SW, 40))
-        D.rect(s, (60, 130, 50), (0, 500, SW, 5))
-        add_glow(s, SW // 2, 60, 260, (60, 50, 10))
-        text(s, "DOTA MARIO", F_XL, (255, 220, 90), (SW // 2, 52), True)
-        text(s, "Выберите героя  ←  →  и нажмите Enter", F_M, (255, 255, 255), (SW // 2, 100), True)
-        cw, gap = 214, 14
-        x0 = (SW - (4 * cw + 3 * gap)) // 2
+        gold, pale = (255, 215, 119), (174, 193, 221)
+        white = (245, 248, 255)
+        inks = ((255, 148, 112), (206, 161, 255), (104, 221, 255), (255, 190, 94))
+        s.blit(gradient((12, 20, 40), (36, 44, 75)), (0, 0))
+        add_glow(s, 150, 100, 370, (14, 33, 54))
+        for i in range(64):
+            x = (97*i + self.t*.07) % SW
+            y = (73*i - self.t*.10) % SH
+            D.circle(s, (98, 119, 152), (int(x), int(y)), 1)
+        text(s, "DOTA", F_L, white, (32, 13), shadow=False)
+        text(s, "MARIO", F_L, gold, (144, 13), shadow=False)
+        text(s, "Выберите героя", font(17, True), pale, (35, 66), shadow=False)
+        for i, (label, val) in enumerate([("УРОВНИ", f"{len(self.prog['done'])} / 6"),
+                                           ("ЗОЛОТО", str(self.prog["gold"])), ("ЖИЗНИ", str(self.lives))]):
+            x = 611 + i*110
+            panel(s, (x, 24, 98, 58), 208, 13, (14, 23, 43))
+            text(s, label, F_XS, pale, (x+49, 40), True, False)
+            text(s, val, F_M, gold if i==1 else white, (x+49, 62), True, False)
         for i, h in enumerate(HEROES):
-            x = x0 + i * (cw + gap)
-            sel = i == self.sel
-            y = 120 if not sel else 108
-            panel(s, (x, y, cw, 382), 225 if sel else 150, 10, col=(20, 25, 45), border=(255, 220, 90, 255) if sel else (120, 130, 160, 255))
-            spr = hero_surface(h["id"], self.t * 0.08, False, False, self.t, False, zoom=1.5)
-            s.blit(spr, (x + cw // 2 - 82, y + 4))
-            text(s, h["name"], F_M, (255, 255, 255), (x + cw // 2, y + 203), True)
-            text(s, h["title"], F_S, (200, 210, 240), (x + cw // 2, y + 226), True)
-            for k, line in enumerate(h["info"]):
-                text(s, line, F_S, (255, 235, 160), (x + 14, y + 248 + k * 20), shadow=False)
-            for k, line in enumerate(h["ab_info"]):
-                text(s, line, F_XS, (170, 230, 255), (x + 14, y + 316 + k * 18), shadow=False)
-            for k, line in enumerate(textwrap.wrap(SHARD_TEXT[h["id"]], 33)[:2]):
-                text(s, line, F_XS, (150, 225, 255), (x + 14, y + 348 + k * 15), shadow=False)
-        done = len(self.prog["done"])
-        text(s, f"Пройдено уровней: {done}/6   Золото: {self.prog['gold']}   Жизни: {self.lives}", F_S, (255, 255, 255), (SW // 2, 514), True)
-        text(s, "N — новая игра   M — музыка   Q — свечение   G — графика   F11 — окно / весь экран   Esc (держать 2 сек) — выход", F_XS, (30, 40, 70), (SW // 2, 528), True, shadow=False)
+            x, sel = 32+i*227, i==self.sel
+            y = 104 if sel else 114
+            cx, c = x+107, inks[i]
+            panel(s, (x,y,214,278), 247, 17, (17,26,47), gold if sel else (57,73,102))
+            add_glow(s, cx, y+94, 103, tuple(v//4 for v in c))
+            for r in (66, 77):
+                D.circle(s, tuple(v//3 for v in c), (cx,y+96), r, 1)
+            text(s, "0"+str(i+1), font(13, True), c, (x+16,y+11), shadow=False)
+            if sel:
+                D.circle(s, gold, (x+194,y+20), 5)
+            spr = hero_surface(h["id"], self.t*.08, False, False, self.t, False, zoom=1.65)
+            s.blit(spr, (cx-spr.get_width()/2+8, y-16))
+            text(s, h["name"], F_M, white, (cx,y+193), True, False)
+            text(s, h["title"], F_S, c, (cx,y+218), True, False)
+            for k in range(6):
+                D.rect(s, c if k<h["hp"] else (53,68,95), (x+25+28*k,y+246,24,5), border_radius=2)
+        h = HEROES[self.sel]
+        panel(s, (32,405,895,83), 235, 14, (12,21,39))
+        for i, line in enumerate(h["info"]):
+            text(s, line, font(14), pale, (48,414+i*21), shadow=False)
+        for i, line in enumerate(h["ab_info"]):
+            text(s, line, font(14,True), white, (247,412+i*22), shadow=False)
+        text(s, SHARD_TEXT[h["id"]], F_XS, inks[self.sel], (247,462), shadow=False)
+        D.rect(s, gold, (710,422,198,49), border_radius=12)
+        text(s, "ENTER    На карту", font(17,True), (29,29,42), (809,446), True, False)
+        text(s, "←  →   Выбор       N   Новая игра       M   Музыка       Q   Свечение       G   Графика       F11   Экран       Esc   Выход (2 с)",
+             font(13), pale, (480,513), True, False)
 
     def draw_map(self, s):
         if self.map_surf is None:
@@ -2844,14 +2789,14 @@ class Game:
 
     def draw_shop(self, s):
         self.overlay(s, (0, 0, 20, 150))
-        panel(s, (SW // 2 - 340, 70, 680, 400), 235, 16, border=(255, 220, 90, 255))
-        text(s, "МАГАЗИН", F_L, (255, 220, 90), (SW // 2, 110), True)
+        panel(s, (SW // 2 - 340, 70, 680, 400), 248, 22, col=(17,26,47), border=(69,86,118))
+        text(s, "Магазин", F_L, (255, 220, 90), (SW // 2, 110), True)
         text(s, f"Золото: {self.prog['gold']}", F_M, (255, 235, 160), (SW // 2, 154), True)
         for i, (k, name, desc, price, mx) in enumerate(SHOP):
             y = 190 + i * 52
             sel = i == self.shop_sel
             if sel:
-                D.rect(s, (60, 70, 110), (SW // 2 - 320, y - 4, 640, 48), border_radius=10)
+                D.rect(s, (45, 64, 97), (SW // 2 - 320, y - 4, 640, 48), border_radius=10)
             lvl = self.shop_level(k)
             maxed = lvl >= mx if k != "life" else lvl >= 9
             cost = self.shop_price(k)
@@ -2876,7 +2821,7 @@ class Game:
         spr = hero_surface(HEROES[self.sel]["id"], self.t * 0.08, False, False, self.t, False, zoom=2.0)
         s.blit(spr, (SW // 2 - 110, 250))
         text(s, "ПОБЕДА!", F_XL, (255, 230, 100), (SW // 2, 90), True)
-        text(s, "Все уровни пройдены, Рошан повержен", F_M, (255, 255, 255), (SW // 2, 160), True)
+        text(s, "Все уровни пройдены, Обсидиан повержен", F_M, (255, 255, 255), (SW // 2, 160), True)
         text(s, f"Золото: {self.prog['gold']}", F_L, (255, 215, 80), (SW // 2, 205), True)
         text(s, "Enter — в меню", F_M, (255, 255, 255), (SW // 2, 505), True)
 
@@ -3037,6 +2982,17 @@ def main():
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
                 quit_game()
+            if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1 and game.state == "title":
+                w, h = pygame.display.get_surface().get_size()
+                scale = min(w / SW, h / SH)
+                mx = (ev.pos[0] - (w - SW * scale) / 2) / scale
+                my = (ev.pos[1] - (h - SH * scale) / 2) / scale
+                for i in range(len(HEROES)):
+                    if pygame.Rect(32+i*227, 104 if i == game.sel else 114, 214, 278).collidepoint(mx, my):
+                        game.sel = i
+                        sfx("select")
+                if pygame.Rect(710,422,198,49).collidepoint(mx, my):
+                    inp.pressed.add("enter")
             if ev.type == pygame.WINDOWFOCUSLOST:
                 esc_t0 = None
                 game.exit_p = 0
