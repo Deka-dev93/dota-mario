@@ -1,15 +1,13 @@
 """Dota Mario - платформер в духе Марио с героями в стиле Доты.
 
 Герои: Pudge, Invoker, Meepo, Earthshaker. Карта мира с дорогой между уровнями, магазин,
-Aghanim's Shard (как гриб в Марио), жизни и монеты, музыка. Вся графика и звук рисуются кодом.
+Aghanim's Shard (как гриб в Марио), жизни и монеты, музыка. Для героев используются три листа спрайтов.
 
 Запуск:  py game.py   (нужен pygame-ce:  py -m pip install pygame-ce)
 Свою музыку можно положить в папку music рядом с игрой: level.mp3 / map.mp3 / boss.mp3 (или .ogg/.wav).
 
-Фан-проект. Dota 2 и её персонажи принадлежат Valve; здесь нет файлов из игры,
-все рисунки нарисованы кодом заново.
+Фан-проект. Dota 2 и её персонажи принадлежат Valve. Образы адаптированы по референсам.
 """
-import array
 import json
 import math
 import os
@@ -26,7 +24,7 @@ FPS = 60
 GRAV = 0.6
 MAXFALL = 15.0
 
-pygame.mixer.pre_init(22050, -16, 1, 512)
+pygame.mixer.pre_init(22050, -16, 2, 512)
 pygame.init()
 pygame.display.set_caption("Dota Mario")
 
@@ -210,100 +208,92 @@ def save_dir():
 
 # ----------------------------------------------------------------- звук -----
 SOUNDS = {}
-
-
-def tone_buf(freq, ms, vol=0.25, kind="square", slide=0.0):
-    n = int(22050 * ms / 1000)
-    buf = array.array("h")
-    for i in range(n):
-        f = max(30.0, freq + slide * i / n)
-        ph = (i * f / 22050) % 1
-        v = (1 if ph < 0.5 else -1) if kind == "square" else math.sin(2 * math.pi * ph)
-        buf.append(int(v * vol * (1 - i / n) * 32767))
-    return buf
-
-
-def snd(*parts):
-    buf = array.array("h")
-    for p in parts:
-        buf.extend(p)
-    return pygame.mixer.Sound(buffer=buf.tobytes())
+SFX_LEVEL = 50
+_last_cue = {}
+_CUE_NAMES = "jump coin hit stomp hook boom magic win bump shard oneup select buy nope".split()
 
 
 def init_sounds():
+    SOUNDS.clear()
+    _last_cue.clear()
     if not pygame.mixer.get_init():
         return
-    try:
-        SOUNDS["jump"] = snd(tone_buf(380, 110, 0.16, "square", 320))
-        SOUNDS["coin"] = snd(tone_buf(900, 70, 0.16, "square", 0), tone_buf(1350, 120, 0.16, "square", 0))
-        SOUNDS["hit"] = snd(tone_buf(170, 230, 0.28, "square", -120))
-        SOUNDS["stomp"] = snd(tone_buf(240, 110, 0.22, "square", -120))
-        SOUNDS["hook"] = snd(tone_buf(260, 150, 0.18, "sine", 260))
-        SOUNDS["boom"] = snd(tone_buf(110, 320, 0.32, "square", -80))
-        SOUNDS["magic"] = snd(tone_buf(500, 200, 0.16, "sine", 500))
-        SOUNDS["win"] = snd(*[tone_buf(f, 140, 0.18, "square") for f in (523, 659, 784, 1047)])
-        SOUNDS["bump"] = snd(tone_buf(130, 90, 0.3, "square", -40))
-        SOUNDS["shard"] = snd(*[tone_buf(f, 90, 0.18, "sine") for f in (440, 554, 659, 880, 1109)])
-        SOUNDS["oneup"] = snd(*[tone_buf(f, 100, 0.18, "square") for f in (660, 784, 1319, 1175, 1568)])
-        SOUNDS["select"] = snd(tone_buf(700, 60, 0.15, "square", 200))
-        SOUNDS["buy"] = snd(tone_buf(600, 70, 0.16, "square"), tone_buf(900, 110, 0.16, "square"))
-        SOUNDS["nope"] = snd(tone_buf(160, 140, 0.2, "square", -40))
-    except Exception:
-        SOUNDS.clear()
+    pygame.mixer.set_num_channels(6)
+    for name in _CUE_NAMES:
+        try:
+            SOUNDS[name] = pygame.mixer.Sound(res_path("music/sfx/" + name + ".wav"))
+        except (OSError, pygame.error):
+            continue
+
+
+def set_effects(level):
+    global SFX_LEVEL
+    SFX_LEVEL = max(0, min(100, int(level)))
+    for sound in SOUNDS.values():
+        sound.set_volume(min(SFX_LEVEL, 50)*.0075 + max(0, SFX_LEVEL-50)*.0045)
 
 
 def sfx(name):
-    s = SOUNDS.get(name)
-    if s:
-        s.set_volume(0.55)
-        s.play()
+    sound = SOUNDS.get(name)
+    if not sound or not SFX_LEVEL:
+        return
+    now = pygame.time.get_ticks()
+    gap = {"select": 104, "coin": 62, "boom": 150, "hit": 90}.get(name, 48)
+    if now - _last_cue.get(name, -1000) < gap or sound.get_num_channels() >= 2:
+        return
+    if sound.play() is not None:
+        _last_cue[name] = now
 
 
 class Music:
-    """Музыка: ищем файл music/<имя>.mp3|ogg|wav (сначала рядом с игрой, потом внутри)."""
+    """Stream tracks and ramp gains on the game clock without blocking input."""
 
-    def __init__(self):
-        self.cur = None
-        self.muted = False
+    def __init__(self, settings):
+        self.settings = settings
+        self.cur = self.wanted = None
+        self.muted = settings.get("music_muted", False)
+        self.level = max(0, min(100, int(settings.get("music_volume", 40))))
+        self.gain = 0.
         self.ok = bool(pygame.mixer.get_init())
-        dirs = []
+        self.dirs = []
         if getattr(sys, "frozen", False):
-            dirs.append(os.path.join(os.path.dirname(sys.executable), "music"))
-        dirs.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "music"))
-        dirs.append(res_path("music"))
-        dirs.append(os.path.join(save_dir(), "music"))
-        self.dirs = dirs
+            self.dirs.append(os.path.join(os.path.dirname(sys.executable), "music"))
+        self.dirs.extend([os.path.join(save_dir(), "music"), res_path("music")])
 
     def find(self, name):
-        for ext in (".mp3", ".ogg", ".wav"):
-            for d in self.dirs:
+        for d in self.dirs:
+            for ext in (".mp3", ".ogg", ".wav", ".flac"):
                 p = os.path.join(d, name + ext)
                 if os.path.isfile(p):
                     return p
         return None
 
     def play(self, name):
-        if not self.ok or name == self.cur:
+        self.wanted = name
+
+    def update(self):
+        if not self.ok or self.wanted is None:
             return
-        self.cur = name
-        p = self.find(name)
-        try:
-            if p is None:
-                pygame.mixer.music.stop()
-                return
-            pygame.mixer.music.load(p)
-            pygame.mixer.music.set_volume(0.0 if self.muted else 0.55)
-            pygame.mixer.music.play(-1, fade_ms=900)
-        except Exception:
-            self.cur = None
+        stream = pygame.mixer.music
+        if self.cur != self.wanted and self.gain <= 0:
+            self.cur = self.wanted
+            stream.stop()
+            path = self.find(self.cur)
+            if path:
+                try:
+                    stream.load(path)
+                    stream.set_volume(0)
+                    stream.play(-1)
+                except (OSError, pygame.error):
+                    return
+        target = 0 if self.muted or self.cur != self.wanted else self.level * .0075
+        if self.gain != target:
+            self.gain = min(target,self.gain+.012) if target > self.gain else max(target,self.gain-.045)
+            stream.set_volume(self.gain)
 
     def toggle(self):
         self.muted = not self.muted
-        if self.ok:
-            try:
-                pygame.mixer.music.set_volume(0.0 if self.muted else 0.55)
-            except Exception:
-                pass
+        self.settings["music_muted"] = self.muted
 
 
 # ------------------------------------------------------- свет и эффекты -----
@@ -980,19 +970,19 @@ class World:
 
 # --------------------------------------------------------------- герои ------
 HEROES = [
-    dict(id="pudge", name="БРАСС", title="Водолаз", w=40, h=54, speed=3.0, jump=12.6, hp=6,
+    dict(id="pudge", name="PUDGE", title="Мясник", w=40, h=54, speed=3.0, jump=12.6, hp=6,
          ab=[("Meat Hook", "J", 70), ("Rot", "K", 330)],
          info=["Здоровье: 6", "Скорость: медленно", "Прыжок: средний"],
          ab_info=["J  Meat Hook: крюк тянет врага", "K  Rot: ядовитое облако"]),
-    dict(id="invoker", name="АСТРА", title="Звёздная сова", w=28, h=56, speed=3.8, jump=13.0, hp=4,
+    dict(id="invoker", name="INVOKER", title="Заклинатель", w=28, h=56, speed=3.8, jump=13.0, hp=4,
          ab=[("Chaos Meteor", "J", 55), ("Ghost Walk", "K", 420)],
          info=["Здоровье: 4", "Скорость: средне", "Прыжок: хороший"],
          ab_info=["J  Chaos Meteor: метеорит", "K  Ghost Walk: неуязвимость"]),
-    dict(id="meepo", name="ШУСТР", title="Разведчик", w=24, h=34, speed=4.8, jump=13.4, hp=4,
+    dict(id="meepo", name="MEEPO", title="Копатель", w=24, h=34, speed=4.8, jump=13.4, hp=4,
          ab=[("Poof", "J", 50), ("Earthbind", "K", 110)],
          info=["Здоровье: 4", "Скорость: быстро", "Двойной прыжок"],
          ab_info=["J  Poof: рывок вперёд", "K  Earthbind: сеть замораживает"]),
-    dict(id="shaker", name="БАЗАЛЬТ", title="Страж глубин", w=40, h=56, speed=3.3, jump=12.8, hp=5,
+    dict(id="shaker", name="EARTHSHAKER", title="Громила", w=40, h=56, speed=3.3, jump=12.8, hp=5,
          ab=[("Echo Slam", "J", 150), ("Enchant Totem", "K", 360)],
          info=["Здоровье: 5", "Скорость: средне", "Прыжок: средний"],
          ab_info=["J  Echo Slam: удар по земле", "K  Totem: супер-прыжок и удар"]),
@@ -1033,180 +1023,93 @@ def jewel(s, x, y, w, h, color):
     D.polygon(s, shade(color,1.55), [(x,y-h),(x,y+h*.4),(x-w,y)])
 
 
-def stride(s,x,y,a,moving,air,color):
-    step = 5 if air else 6*math.sin(a) if moving else 0
-    for side in (-1,1):
-        foot = x+side*(7+step)
-        lift = (5 if side<0 else 2) if air else max(0,side*step*.7)
-        limb(s,(x+side*6,y-15),(foot,y-5-lift),7,shade(color,.62))
-        blob(s,foot+1,y-4-lift,6,4,color)
-    return y-(2*abs(math.sin(a)) if moving else 1.1*math.sin(a))
-
-
-def draw_diver(s,x,y,a,moving,air,t,pw):
-    brass, jade, ink = (226,149,66),(49,144,135),(23,39,58)
-    y=stride(s,x,y,a,moving,air,jade)
-    D.rect(s,ink,(x-24,y-41,14,32),border_radius=6)
-    for k in range(3):
-        D.rect(s,brass,(x-23,y-36+k*9,8,4),border_radius=2)
-    blob(s,x,y-21,19,17,jade)
-    D.rect(s,ink,(x-17,y-18,34,6),border_radius=2)
-    jewel(s,x+4,y-15,5,5,brass)
-    for side in (-1,1):
-        dx=side*(32 if pw and side>0 else 21)
-        uy=y-(29 if pw and side>0 else 16)-side*math.sin(a)*3
-        limb(s,(x+side*14,y-28),(x+dx,uy),10,jade)
-        blob(s,x+side*16,y-28,8,7,brass)
-        blob(s,x+dx,uy,7,7,(119,72,48))
-        D.line(s,brass,(x+dx-5,uy-3),(x+dx+5,uy-3),2)
-    for j in range(3):
-        D.circle(s,(164,240,233),(x-15+j*3,y-64-j*5+math.sin(a+j)),2-j*.35,1)
-    D.rect(s,brass,(x-9,y-61,16,8),border_radius=3)
-    blob(s,x,y-43,21,19,brass)
-    blob(s,x+4,y-43,17,15,(111,69,44))
-    blob(s,x+5,y-43,14,12,(26,71,86))
-    for j in range(8):
-        D.circle(s,(255,222,132),(x+4+15*math.cos(j*.785),y-43+13*math.sin(j*.785)),1)
-    for dx in (1,10):
-        D.ellipse(s,(129,255,234),(x+dx-2,y-46,4,8))
-    D.arc(s,(196,255,252),(x-7,y-53,22,18),1.6,2.7,1.5)
-
-
-def draw_owl(s,x,y,a,moving,air,t,pw):
-    gold=(255,200,101)
-    violet=(128,87,188)
-    y-=3+math.sin(t*.06545)*2
-    D.circle(s,gold,(x,y-41),26,1)
-    for side in (-1,1):
-        tip=y-(47 if pw or air else 25+math.sin(t*.06545)*4)
-        for k in range(3):
-            u=x+side*(33-k*5)
-            D.polygon(s,shade(violet,.72+.24*k),[(x+side*8,y-32),(u,tip-k*2),
-                      (u-side*4,y-10+k*3),(x+side*6,y-17)])
-        jewel(s,x+side*29,tip-6,3,5,gold)
-    for k in (-1,1,0):
-        jewel(s,x+9*k,y-16,9,16-abs(k)*3,shade(violet,1-.28*abs(k)))
-    blob(s,x,y-26,15,12,(75,55,126))
-    D.polygon(s,gold,[(x-14,y-31),(x,y-17),(x+14,y-31)])
-    jewel(s,x,y-22,5,7,(98,225,249))
-    for side in (-1,1):
-        D.polygon(s,violet,[(x+side*19,y-43),(x+side*21,y-65),(x+side*4,y-53)])
-        D.line(s,gold,(x+side*19,y-62),(x+side*12,y-49),2)
-    blob(s,x,y-43,21,16,(99,70,153))
-    for side in (-1,1):
-        cx=x+side*9
-        blob(s,cx,y-43,10,10,(238,218,249))
-        blob(s,cx+1,y-43,7,8,(43,28,77))
-        D.ellipse(s,(255,212,117),(cx,y-47,4,8))
-        D.circle(s,(255,255,255),(cx+2,y-46),1.4)
-    jewel(s,x,y-37,3,5,gold)
-    jewel(s,x,y-55,4,6,(109,231,255))
-    for i in range(3):
-        angle=i*2.094+t*.06545
-        jewel(s,x+math.cos(angle)*25,y-65+math.sin(angle)*6,2.5,4,(245,177,255))
-
-
-def draw_hare(s,x,y,a,moving,air,t,pw):
-    fur, lining, ink=(210,235,243),(244,147,138),(38,54,78)
-    y=stride(s,x,y,a,moving,air,ink)
-    blob(s,x-12,y-13,6,6,fur)
-    blob(s,x,y-16,11,12,(48,133,170))
-    for k in range(2):
-        D.polygon(s,(242,101+41*k,55),[(x-6,y-25),(x-29,y-24+k*7+math.sin(a)*2),
-                  (x-21,y-28+k*6),(x-9,y-21)])
-    for side in (-1,1):
-        u=x+side*7
-        end=(u+side*5-(8 if moving else 1),y-54+3*side+math.sin(a)*2)
-        limb(s,(u,y-34),end,7,fur)
-        limb(s,(u,y-36),end,3,lining)
-        limb(s,(x+side*8,y-18),(x+side*14,y-(23 if pw else 12)),6,ink)
-    D.rect(s,(255,159,61),(x-12,y-25,24,6),border_radius=3)
-    blob(s,x,y-32,15,13,fur)
-    for side in (-1,1):
-        u=x+side*7
-        blob(s,u,y-34,8,7,(174,101,46))
-        blob(s,u,y-34,6,5,(39,108,136))
-        D.line(s,(177,255,255),(u-3,y-35),(u,y-37),1.5)
-        D.ellipse(s,ink,(u+1,y-36,2.7,5))
-    D.polygon(s,ink,[(x-1,y-27),(x+5,y-27),(x+2,y-24)])
-    jewel(s,x+2,y-17,3,4,(143,239,255))
-
-
-def draw_basalt(s,x,y,a,moving,air,t,pw,totem=False):
-    rock=(70,78,100)
-    lava=(114,250,255) if totem else (255,141,52)
-    y=stride(s,x,y,a,moving,air,rock)
-    for i in range(-2,3):
-        jewel(s,x+10*i,y-42+abs(i)*4,8,26-3*abs(i),shade(lava,1-.12*abs(i)))
-    blob(s,x,y-24,20,19,rock)
-    for k in range(3):
-        D.lines(s,shade(lava,1-.16*k),False,[(x-12,y-28+k*6),(x,y-22+k*6),(x+12,y-28+k*6)],2)
-    for side in (-1,1):
-        u=x+side*21
-        v=y-15+math.sin(a)*side*3-(17 if pw else 0)
-        limb(s,(u,y-29),(u+side*4,v),12,rock)
-        jewel(s,u,y-31,13,14,rock)
-        jewel(s,u,y-33,6,7,lava)
-        D.rect(s,shade(rock,.55),(u+side*4-9,v-6,18,16),border_radius=5)
-        for j in range(3):
-            D.rect(s,rock,(u+side*4-8+j*5.5,v-4,5,10),border_radius=2)
-        D.line(s,lava,(u+side*4-7,v-5),(u+side*4+7,v-5),2)
-    jewel(s,x,y-43,21,18,rock)
-    D.rect(s,(29,30,51),(x-14,y-49,30,14),border_radius=5)
-    for side in (-1,1):
-        D.line(s,lava,(x+side*11,y-45),(x+side*4,y-42),3)
-        D.line(s,(154,163,187),(x+side*16,y-50),(x,y-46),2)
-    jewel(s,x,y-33,5,6,lava)
-
-
-DRAWERS = {"pudge": draw_diver, "invoker": draw_owl, "meepo": draw_hare}
-
-
+# Bounding boxes and floor anchors for the painted animation sheets.
+# The hero's logical canvas remains 110 x 120, foot pivot at (55,112).
+_ATLAS = {
+    "pudge": [(14,40,299,253), (329,56,312,234), (665,24,255,251), (946,71,293,219)],
+    "invoker": [(30,324,245,302), (326,348,281,268), (647,320,246,247), (932,349,295,277)],
+    "meepo": [(42,674,252,239), (346,680,253,225), (649,635,249,225), (947,695,287,211)],
+    "shaker": [(29,958,260,272), (330,963,291,265), (660,941,249,233), (932,993,305,237)]
+}
+_RUN = {
+    "pudge": [(18,35,319,249), (381,38,239,252), (660,38,275,249), (997,36,239,254)],
+    "invoker": [(27,321,319,280), (365,326,211,288), (649,323,297,280), (985,328,232,286)],
+    "meepo": [(38,651,294,249), (409,650,185,256), (662,651,272,251), (1019,652,203,254)],
+    "shaker": [(8,111,501,308), (528,116,465,303), (1105,117,369,301),
+               (57,619,458,310), (539,621,448,307), (1020,620,502,284)]
+}
+_HEIGHT = {"pudge": 60, "invoker": 63, "meepo": 44, "shaker": 61}
+_STRIDE = {"pudge": 58, "invoker": 63, "meepo": 60, "shaker": 83}
+_sheets = {}
 _hero_cache = {}
 _cache_clearers.append(_hero_cache.clear)
 
 
-def hero_surface(hid, a, moving, air, t, pw, totem=False, outline=True, zoom=1.0):
-    """Спрайт героя. zoom рисует его крупнее сразу в высоком разрешении (без размытия).
-    Неподвижные герои (меню, карта) кэшируются: 16 фаз спокойной анимации."""
-    idle = not moving and not air and not pw and not totem and outline
-    if idle:
-        key = (hid, round(zoom, 2), K, int(t // 6) % 16)
-        hit = _hero_cache.get(key)
-        if hit is not None:
-            return hit
-        phase = key[-1] * math.tau / 16
-        spr = _hero_surface(hid, phase, moving, air, key[-1]*6, pw, totem, outline, zoom)
-        if len(_hero_cache) > 120:
-            _hero_cache.clear()
-        _hero_cache[key] = spr
-        return spr
-    return _hero_surface(hid, a, moving, air, t, pw, totem, outline, zoom)
-
-
-def _hero_surface(hid, a, moving, air, t, pw, totem=False, outline=True, zoom=1.0):
-    global K
-    k0 = K
-    K = k0 * zoom
-    try:
-        s = HS(110, 120, alpha=True)
+def _pose(hid, a, moving, air, pw):
+    if air and hid == "shaker":
+        return "shaker-run.png", 5, 47, 0
+    if moving and not air and (hid == "shaker" or not pw):
+        # The six knuckle-gallop poses progress from support to push-off and flight.
+        phase = (a / (.12 * _STRIDE[hid])) % 1
         if hid == "shaker":
-            draw_basalt(s, 50, 112, a, moving, air, t, pw, totem)
-        else:
-            DRAWERS[hid](s, 50, 112, a, moving, air, t, pw)
-        if outline:
-            sil = pygame.mask.from_surface(s.surf, 60).to_surface(setcolor=(16, 14, 30, 255), unsetcolor=(0, 0, 0, 0))
-            out = HS(110, 120, alpha=True)
-            r = max(1, int(round(1.5 * K)))
-            for dx, dy in ((-r, 0), (r, 0), (0, -r), (0, r), (-r, -r), (r, r), (-r, r), (r, -r)):
-                out.surf.blit(sil, (dx, dy))
-            out.surf.blit(s.surf, (0, 0))
-            s = out
-    finally:
-        K = k0
-    s.lw, s.lh = 110 * zoom, 120 * zoom
-    return s
+            index = (0, 1, 4, 2, 3, 5)[int(phase*6)]
+            return "shaker-run.png", index, (50,49,48,50,51,46)[index], (0,0,0,0,1,3)[index]
+        index = int(phase*4)
+        return "heroes-run.png", index, _HEIGHT[hid] - (4 if index%2==0 else 2), 2 if index%2==0 else 0
+    index = 3 if pw else 2 if air else 0
+    height = _HEIGHT[hid] * _ATLAS[hid][index][3] / _ATLAS[hid][0][3]
+    return "heroes-atlas.png", index, round(height), 0
 
+
+def _painted_frame(hid, pose, zoom, outline):
+    name, index, height, lift = pose
+    key = (hid, name, index, zoom, K, outline, height, lift)
+    if key in _hero_cache:
+        return _hero_cache[key]
+    if name not in _sheets:
+        _sheets[name] = pygame.image.load(res_path(name))
+    sheet = _sheets[name]
+    box = pygame.Rect((_ATLAS if name == "heroes-atlas.png" else _RUN)[hid][index])
+    crop = sheet.subsurface(box.inflate(6,6).clip(sheet.get_rect()))
+    scale = K*zoom
+    ratio = min(height/box.h, 99/box.w)*scale
+    size = tuple(max(1, round(n*ratio)) for n in crop.get_size())
+    sprite = pygame.transform.smoothscale(crop, size)
+    if hid == "pudge" and name == "heroes-atlas.png" and index == 0:
+        sprite = pygame.transform.flip(sprite, True, False)
+    out = HS(110*zoom, 120*zoom, alpha=True)
+    pos = sprite.get_rect(midbottom=(round(55*scale), round((112-lift)*scale + 3*ratio)))
+    if outline:
+        mask = pygame.mask.from_surface(sprite, 116)
+        border = mask.to_surface(setcolor=(10,9,24,217), unsetcolor=(0,0,0,0))
+        r = max(1,round(.78*scale))
+        for dx,dy in ((-r,0),(r,0),(0,r),(0,-r)):
+            out.surf.blit(border, pos.move(dx,dy))
+    out.surf.blit(sprite,pos)
+    _hero_cache[key] = out
+    return out
+
+
+def hero_surface(hid, a, moving, air, t, pw, totem=False, outline=True, zoom=1.0):
+    pose = _pose(hid, a, moving, air, pw)
+    frame = _painted_frame(hid, pose, zoom, outline)
+    if hid != "invoker" and not ((pw or totem) and hid == "shaker"):
+        return frame
+    # Draw effects on a separate surface; the cached artwork stays immutable.
+    s = HS(frame.lw, frame.lh, surf=frame.surf.copy())
+    if hid == "invoker":
+        for i,col in enumerate(((96,188,255),(197,100,255),(255,145,54))):
+            a0 = t*.053 + i*math.tau/3
+            x = (55+math.cos(a0)*22)*zoom
+            y = (109-pose[2]-pose[3]+math.sin(a0)*4)*zoom
+            radius = (3.3+.6*math.sin(a0))*zoom
+            add_glow(s,x,y,max(6,round(10*zoom)),shade(col,.65))
+            blob(s,x,y,radius,radius,col,.78,1.3)
+            D.circle(s,(255,251,242),(x-radius*.32,y-radius*.34),radius*.28)
+    else:
+        for i in range(3):
+            jewel(s,(41+i*14)*zoom,(104-pose[2]+3*math.sin(i+t*.1))*zoom,2*zoom,4*zoom,(255,177,49))
+    return s
 
 
 def draw_crystal(s, x, y, size, t, col=(110, 220, 255)):
@@ -1490,7 +1393,8 @@ class Game:
         self.node = 1
         self.walk = None
         self.shop_sel = 0
-        self.music = Music()
+        self.music = Music(self.settings)
+        set_effects(self.settings.get("effects_volume", 50))
         self.banner = None
         self.cur_held = set()
         self.map_surf = None
@@ -2257,8 +2161,23 @@ class Game:
         pr = inp.pressed
         if self.msg_t:
             self.msg_t -= 1
+        self.music.update()
         if "mute" in pr:
             self.music.toggle()
+            self.flash_msg("Музыка выключена" if self.music.muted else f"Музыка   {self.music.level}%")
+        if "music_down" in pr or "music_up" in pr:
+            delta = 10 if "music_up" in pr else -10
+            self.music.level = max(0, min(100, self.music.level + delta))
+            self.music.muted = False
+            self.settings.update(music_volume=self.music.level, music_muted=False)
+            self.flash_msg(f"Музыка   {self.music.level}%")
+        if "fx_down" in pr or "fx_up" in pr:
+            set_effects(SFX_LEVEL + (10 if "fx_up" in pr else -10))
+            self.settings["effects_volume"] = SFX_LEVEL
+            self.flash_msg(f"Эффекты   {SFX_LEVEL}%")
+            sfx("select")
+        if pr.intersection(("mute","music_down","music_up","fx_down","fx_up")):
+            save_settings(self.settings)
         if "quality" in pr:
             self.bloom_on = not self.bloom_on
             self.settings["bloom"] = self.bloom_on
@@ -2673,7 +2592,7 @@ class Game:
     def draw_title(self, s):
         gold, pale = (255, 215, 119), (174, 193, 221)
         white = (245, 248, 255)
-        inks = ((255, 148, 112), (206, 161, 255), (104, 221, 255), (255, 190, 94))
+        inks = ((167, 224, 126), (215, 164, 255), (89, 217, 255), (255, 171, 82))
         s.blit(gradient((12, 20, 40), (36, 44, 75)), (0, 0))
         add_glow(s, 150, 100, 370, (14, 33, 54))
         for i in range(64):
@@ -2694,14 +2613,23 @@ class Game:
             y = 104 if sel else 114
             cx, c = x+107, inks[i]
             panel(s, (x,y,214,278), 247, 17, (17,26,47), gold if sel else (57,73,102))
-            add_glow(s, cx, y+94, 103, tuple(v//4 for v in c))
-            for r in (66, 77):
-                D.circle(s, tuple(v//3 for v in c), (cx,y+96), r, 1)
+            add_glow(s, cx, y+94, 103, shade(c, .40 if sel else .28))
+            for r in (69, 82):
+                D.circle(s, shade(c, .38), (cx,y+96), r, 1)
+            for k in range(8):
+                angle = math.tau*k/8 + self.t*.004
+                u,v = cx+82*math.cos(angle), y+96+82*math.sin(angle)
+                jewel(s, u, v, 2, 3, c if sel else shade(c, .65))
+            D.ellipse(s,(9,15,32),(cx-51,y+151,102,19))
+            D.ellipse(s,shade(c,.52),(cx-51,y+151,102,19),1)
+            D.ellipse(s,shade(c,.30),(cx-41,y+155,82,11),1)
             text(s, "0"+str(i+1), font(13, True), c, (x+16,y+11), shadow=False)
             if sel:
                 D.circle(s, gold, (x+194,y+20), 5)
-            spr = hero_surface(h["id"], self.t*.08, False, False, self.t, False, zoom=1.65)
-            s.blit(spr, (cx-spr.get_width()/2+8, y-16))
+            zoom = (2.31, 2.05, 2.92, 2.30)[i]
+            spr = hero_surface(h["id"], self.t*.08, False, False, self.t, False, zoom=zoom)
+            lift = (1 + math.sin(self.t*.065+i))*1.6 if sel else 0
+            s.blit(spr, (cx-55*zoom, y+159-112*zoom-lift))
             text(s, h["name"], F_M, white, (cx,y+193), True, False)
             text(s, h["title"], F_S, c, (cx,y+218), True, False)
             for k in range(6):
@@ -2715,7 +2643,7 @@ class Game:
         text(s, SHARD_TEXT[h["id"]], F_XS, inks[self.sel], (247,462), shadow=False)
         D.rect(s, gold, (710,422,198,49), border_radius=12)
         text(s, "ENTER    На карту", font(17,True), (29,29,42), (809,446), True, False)
-        text(s, "←  →   Выбор       N   Новая игра       M   Музыка       Q   Свечение       G   Графика       F11   Экран       Esc   Выход (2 с)",
+        text(s, "← →  Выбор    N  Новая игра    M  Вкл/выкл музыку    F1/F2  Музыка -/+    F3/F4  Эффекты -/+    Q  Свет    G  Графика    F11  Экран    Esc  Выход (2 с)",
              font(13), pale, (480,513), True, False)
 
     def draw_map(self, s):
@@ -2831,6 +2759,8 @@ KEYMAP_HELD = {
     pygame.K_UP: "jump", pygame.K_w: "jump", pygame.K_SPACE: "jump",
 }
 KEYMAP_PRESS = {
+    pygame.K_F1: ["music_down"], pygame.K_F2: ["music_up"],
+    pygame.K_F3: ["fx_down"], pygame.K_F4: ["fx_up"],
     pygame.K_LEFT: ["left"], pygame.K_a: ["left"], pygame.K_RIGHT: ["right"], pygame.K_d: ["right"],
     pygame.K_UP: ["jump", "up"], pygame.K_w: ["jump", "up"], pygame.K_SPACE: ["jump"], pygame.K_DOWN: ["down"],
     pygame.K_s: ["down"], pygame.K_j: ["a1"], pygame.K_x: ["a1"], pygame.K_k: ["a2"], pygame.K_c: ["a2"],
@@ -2988,7 +2918,7 @@ def main():
                 mx = (ev.pos[0] - (w - SW * scale) / 2) / scale
                 my = (ev.pos[1] - (h - SH * scale) / 2) / scale
                 for i in range(len(HEROES)):
-                    if pygame.Rect(32+i*227, 104 if i == game.sel else 114, 214, 278).collidepoint(mx, my):
+                    if i != game.sel and pygame.Rect(32+i*227, 114, 214, 278).collidepoint(mx, my):
                         game.sel = i
                         sfx("select")
                 if pygame.Rect(710,422,198,49).collidepoint(mx, my):

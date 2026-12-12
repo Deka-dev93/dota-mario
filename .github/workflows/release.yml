@@ -21,7 +21,7 @@ jobs:
           PYTHONUTF8: '1'
         run: |
           python -m pip install pygame-ce pyinstaller
-          python -m PyInstaller --onefile --windowed --add-data "music;music" --name DotaMario game.py
+          python -m PyInstaller --onefile --windowed --add-data "music;music" --add-data "heroes-atlas.png;." --add-data "heroes-run.png;." --add-data "shaker-run.png;." --name DotaMario game.py
       - name: Publish stable release
         env:
           GH_TOKEN: ${{ github.token }}
